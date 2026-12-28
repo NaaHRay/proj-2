@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Two engines under memory flips</title>
+<style>
+:root{color-scheme:light dark;--bg:#f6f7f8;--card:#fff;--ink:#1c2328;--dim:#5a666e;--line:#d8dde1;--bad:#b3261e;--ok:#1f6b45;--acc:#285f8f}
+@media(prefers-color-scheme:dark){:root{--bg:#14181b;--card:#1c2226;--ink:#e4e8ea;--dim:#9aa6ad;--line:#333c42;--bad:#ff8a80;--ok:#7fcfa2;--acc:#8fc1ec}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:1200px;margin:0 auto;padding:24px 16px}h1{font-size:1.5rem;margin:0 0 4px;text-wrap:balance}h2{font-size:1.05rem;margin:0}
+.dim{color:var(--dim);margin:0}.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:20px 0}
+button{font:inherit;min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);cursor:pointer;min-width:88px}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}input{flex:1 1 160px;min-width:0;height:44px;accent-color:var(--acc)}
+#clock,.stats{font-variant-numeric:tabular-nums}.panes{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;min-width:0}
+.head{display:flex;justify-content:space-between;gap:8px}.st{font-weight:600}.st.good{color:var(--ok)}.st.bad{color:var(--bad)}
+pre{font:14px/1.6 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;height:22em;overflow:auto;margin:12px 0;padding:12px 0;border-block:1px solid var(--line)}
+pre span{color:var(--bad);text-decoration:underline;text-decoration-thickness:2px}ul{list-style:none;margin:8px 0 0;padding:0;height:12em;overflow:auto;font-size:.875rem}
+li{overflow-wrap:anywhere}#verdict{margin:20px 0 0;font-weight:600}
+@media(max-width:720px){.panes{grid-template-columns:1fr}pre{height:16em}}
+</style></head><body><main>
+<h1>Two engines under memory flips</h1>
+<p class="dim">Recorded run, simulated memory flips. Wrong characters are coloured and underlined.</p>
+<div class="bar"><button id="play">Play</button><button id="again">Restart</button><input id="scrub" type="range" min="0" step="1" value="0" aria-label="Position in the recording"><span id="clock"></span></div>
+<div class="panes" id="panes"></div><p id="verdict"></p></main>
+<script type="application/json" id="data">__DATA__</script>
+<script>
+const D=JSON.parse(document.getElementById('data').textContent),$=i=>document.getElementById(i),ref=Array.from(D.reference);
+const last=(a,t)=>{let l=0,h=a.length;while(l<h){const m=(l+h)>>1;if(a[m][0]<=t)l=m+1;else h=m}return l-1};
+const ui=D.panes.map((p,i)=>{let cur=[];p.snaps=p.text.map(s=>(cur=cur.slice(0,s[1]).concat(Array.from(s[2])),[s[0],cur]));
+const s=document.createElement('section');s.innerHTML='<div class="head"><h2></h2><span class="st"></span></div><pre tabindex="0"></pre><p class="stats dim"></p>'+(i?'<ul tabindex="0" aria-label="Repair events"></ul>':'');
+s.querySelector('h2').textContent=p.name;$('panes').append(s);return{p,st:s.querySelector('.st'),pre:s.querySelector('pre'),stats:s.querySelector('.stats'),ul:s.querySelector('ul'),k:-2,e:-2}});
+let t=0,on=false,prev=0;$('scrub').max=D.end;
+function draw(){$('scrub').value=t;$('clock').textContent=(t/1000).toFixed(2)+' / '+(D.end/1000).toFixed(2)+' s';$('verdict').textContent=t>=D.end?D.verdict:'';
+for(const u of ui){const p=u.p,k=last(p.snaps,t),c=k<0?[]:p.snaps[k][1];
+if(k!==u.k){u.k=k;u.ok=0;const f=document.createDocumentFragment();let run='',bad=false;const flush=()=>{if(!run)return;if(bad){const e=document.createElement('span');e.textContent=run;f.append(e)}else f.append(run);run=''};
+c.forEach((ch,i)=>{const b=ch!==ref[i];if(!b)u.ok++;if(b!==bad){flush();bad=b}run+=b&&ch==='\n'?'↵\n':ch});flush();u.pre.replaceChildren(f);u.pre.scrollTop=u.pre.scrollHeight}
+const fi=last(p.flips,t),over=t>=p.ended,s=over?p.status:'running';u.st.textContent=s==='finished'&&u.ok<Math.max(ref.length,c.length)?'finished, wrong text':s;u.st.className='st '+(!over?'':s==='finished'&&u.ok===ref.length&&c.length===ref.length?'good':'bad');
+u.stats.textContent=(fi<0?0:p.flips[fi][1])+' flips landed, '+u.ok+' of '+ref.length+' characters correct';
+if(u.ul){const e=last(p.events,t);if(e!==u.e){u.e=e;u.ul.replaceChildren(...p.events.slice(0,e+1).map(v=>{const l=document.createElement('li');l.textContent=(v[0]/1000).toFixed(2)+' s  '+v[1]+' '+v[2];return l}));u.ul.scrollTop=u.ul.scrollHeight}}}}
+function set(v){on=v;$('play').textContent=v?'Pause':'Play';if(v){if(t>=D.end)t=0;prev=performance.now();requestAnimationFrame(tick)}}
+function tick(n){if(!on)return;t=Math.min(D.end,t+Math.max(0,n-prev));prev=n;draw();if(t>=D.end)set(false);else requestAnimationFrame(tick)}
+$('play').onclick=()=>set(!on);$('again').onclick=()=>{on=false;t=0;draw();set(true)};$('scrub').oninput=e=>{set(false);t=+e.target.value;draw()};draw();
+</script></body></html>

@@ -1,0 +1,11 @@
+[workspace]
+resolver = "2"
+members = ["crates/gun", "crates/engine", "crates/score", "crates/demo"]
+
+[profile.release]
+opt-level = 3
+debug = false
+panic = "abort"
+codegen-units = 1
+lto = "fat"
+strip = true
